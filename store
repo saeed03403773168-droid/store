@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#1a56db" />
+    <title>GSM MART 72 – User Panel</title>
+    <script type="importmap">
+        {
+            "imports": {
+                "firebase/app": "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js",
+                "firebase/firestore": "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js",
+                "firebase/analytics": "https://www.gstatic.com/firebasejs/12.15.0/firebase-analytics.js"
+            }
+        }
+    </script>
+    <style>
+        /* ─── ROOT VARIABLES ─── */
+        :root {
+            --primary: #1a56db;
+            --primary-dark: #1e40af;
+            --primary-light: #3b82f6;
+            --primary-bg: #eff6ff;
+            --gradient-start: #1a56db;
+            --gradient-end: #7c3aed;
+            --bg: #f0f4ff;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --green: #22c55e;
+            --red: #ef4444;
+            --shadow: 0 8px 30px rgba(26,86,219,0.08);
+            --shadow-hover: 0 12px 40px rgba(26,86,219,0.14);
+            --radius: 18px;
+            --radius-sm: 12px;
+            --header-height: 68px;
+            --footer-height: 68px;
+            --transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+            --menu-width: 300px;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
+        body { background:var(--bg); display:flex; justify-content:center; min-height:100vh; overflow-x:hidden; }
+        .app-container { width:100%; max-width:480px; background:var(--bg); min-height:100vh; position:relative; display:flex; flex-direction:column; }
+
+        /* ─── VIEWS ─── */
+        .view { display:none; flex:1; flex-direction:column; background:var(--bg); padding-top:var(--header-height); padding-bottom:var(--footer-height); height:100vh; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+        .view.active { display:flex; animation:fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+        /* ─── FIXED HEADER ─── */
+        .header {
+            background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+            color:#fff; padding:14px 18px; display:flex; align-items:center; justify-content:space-between;
+            font-size:1rem; font-weight:600; position:fixed; top:0; left:50%; transform:translateX(-50%);
+            width:100%; max-width:480px; z-index:100; min-height:var(--header-height);
+            box-shadow:0 4px 24px rgba(26,86,219,0.25);
+        }
+        .header .left-section, .header .right-section { display:flex; align-items:center; gap:12px; }
+        .header .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:0.95rem; letter-spacing:-0.2px; cursor:pointer; }
+        .header .brand img { height:38px; width:38px; object-fit:contain; border-radius:10px; background:rgba(255,255,255,0.12); padding:4px; }
+        .header .brand .brand-text { line-height:1.1; }
+        .header .brand .brand-text small { font-weight:400; font-size:0.6rem; opacity:0.85; display:block; letter-spacing:0; }
+        .icon-btn { background:rgba(255,255,255,0.08); border:none; color:#fff; font-size:1.2rem; cursor:pointer; padding:6px 10px; border-radius:10px; transition:background 0.2s, transform 0.15s; position:relative; backdrop-filter:blur(4px); }
+        .icon-btn:active { background:rgba(255,255,255,0.2); transform:scale(0.92); }
+        .icon-btn.menu-btn { font-size:1.6rem; padding:4px 8px; }
+        .icon-btn.back-btn { font-size:1.4rem; padding:4px 8px; display:none; }
+        .cart-badge { position:absolute; top:-4px; right:-4px; background:#ef4444; color:#fff; font-size:0.5rem; font-weight:700; border-radius:50%; min-width:18px; height:18px; display:none; align-items:center; justify-content:center; padding:0 4px; box-shadow:0 2px 8px rgba(239,68,68,0.4); }
+        .cart-badge.show { display:flex; }
+
+        /* ─── FIXED FOOTER ─── */
+        .app-footer {
+            text-align:center; padding:12px 20px; font-size:0.7rem; color:var(--text-muted); border-top:1px solid var(--border); background:#fff; width:100%; max-width:480px; letter-spacing:0.2px; position:fixed; bottom:0; left:50%; transform:translateX(-50%); z-index:100; box-shadow:0 -2px 16px rgba(0,0,0,0.04); min-height:var(--footer-height); display:flex; align-items:center; justify-content:center; flex-direction:column; }
+        .app-footer strong { color:var(--primary); font-weight:700; }
+        .app-footer .footer-heart { color:#ef4444; display:inline-block; animation:heartBeat 1.5s ease-in-out infinite; }
+        @keyframes heartBeat { 0%,100% { transform:scale(1); } 50% { transform:scale(1.15); } }
+        .app-footer .footer-sub { font-size:0.55rem; opacity:0.5; margin-top:1px; }
+
+        /* ─── EXIT CONFIRMATION ─── */
+        .exit-overlay { position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.55); backdrop-filter:blur(12px); display:none; align-items:center; justify-content:center; animation:fadeInOverlay 0.3s ease; }
+        .exit-overlay.show { display:flex; }
+        @keyframes fadeInOverlay { from { opacity:0; } to { opacity:1; } }
+        .exit-dialog { background:#fff; border-radius:28px; padding:32px 28px 24px; max-width:340px; width:90%; text-align:center; box-shadow:0 24px 80px rgba(0,0,0,0.2); animation:slideUpDialog 0.4s cubic-bezier(0.22,1,0.36,1); }
+        @keyframes slideUpDialog { from { opacity:0; transform:scale(0.9) translateY(20px); } to { opacity:1; transform:scale(1) translateY(0); } }
+        .exit-dialog .exit-icon { font-size:3.6rem; display:block; margin-bottom:8px; }
+        .exit-dialog h3 { font-size:1.2rem; font-weight:700; color:var(--text-main); margin-bottom:4px; }
+        .exit-dialog p { font-size:0.9rem; color:var(--text-muted); margin-bottom:20px; line-height:1.5; }
+        .exit-dialog .exit-buttons { display:flex; gap:10px; }
+        .exit-dialog .exit-buttons button { flex:1; padding:12px; border:none; border-radius:14px; font-size:0.95rem; font-weight:700; cursor:pointer; transition:transform 0.15s; }
+        .exit-dialog .exit-buttons button:active { transform:scale(0.95); }
+        .exit-dialog .exit-buttons .btn-cancel { background:var(--primary-bg); color:var(--primary); }
+        .exit-dialog .exit-buttons .btn-cancel:active { background:#dbeafe; }
+        .exit-dialog .exit-buttons .btn-exit { background:var(--red); color:#fff; }
+        .exit-dialog .exit-buttons .btn-exit:active { background:#dc2626; }
+
+        /* ─── LOADING SCREEN ─── */
+        #loadingScreen { position:fixed; inset:0; z-index:99999; background:linear-gradient(135deg,#f0f4ff,#e8edf9); display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity 0.8s ease, visibility 0.8s ease; }
+        #loadingScreen.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+        #loadingScreen .loader-logo { width:120px; height:120px; object-fit:contain; border-radius:50%; background:#fff; padding:22px; box-shadow:0 20px 60px rgba(26,86,219,0.18); animation:logoPulse 1.8s ease-in-out infinite; }
+        @keyframes logoPulse { 0%,100% { transform:scale(1); box-shadow:0 20px 60px rgba(26,86,219,0.18); } 50% { transform:scale(1.06); box-shadow:0 20px 80px rgba(26,86,219,0.3); } }
+        #loadingScreen .loader-title { margin-top:20px; font-size:1.6rem; font-weight:800; background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; letter-spacing:-0.3px; }
+        #loadingScreen .loader-sub { color:var(--text-muted); font-size:0.85rem; margin-top:4px; font-weight:500; }
+        #loadingScreen .loader-bar-wrap { width:220px; height:5px; background:#e2e8f0; border-radius:10px; margin-top:28px; overflow:hidden; }
+        #loadingScreen .loader-bar { height:100%; width:0%; background:linear-gradient(90deg,var(--gradient-start),var(--gradient-end)); border-radius:10px; transition:width 0.3s ease; }
+        #loadingScreen .loader-status { display:flex; flex-direction:column; align-items:center; margin-top:14px; min-height:60px; }
+        #loadingScreen .loader-status .status-text { color:var(--text-muted); font-size:0.85rem; font-weight:500; transition:color 0.4s; }
+        #loadingScreen .loader-status .status-text.error { color:#ef4444; }
+        #loadingScreen .loader-status .status-text.success { color:#22c55e; }
+        #loadingScreen .loader-status .status-icon { font-size:2rem; margin-bottom:4px; display:block; animation:statusPulse 1.5s ease-in-out infinite; }
+        @keyframes statusPulse { 0%,100% { transform:scale(1); opacity:0.8; } 50% { transform:scale(1.1); opacity:1; } }
+        #loadingScreen .loader-status .status-icon.error-icon { animation:none; color:#ef4444; font-size:2.4rem; }
+        #loadingScreen .loader-status .status-icon.success-icon { animation:none; color:#22c55e; font-size:2.2rem; }
+        #loadingScreen .loader-status .status-icon.loading-icon { font-size:1.8rem; }
+        .retry-button { margin-top:12px; padding:8px 28px; background:var(--primary); color:#fff; border:none; border-radius:50px; font-weight:600; font-size:0.8rem; cursor:pointer; transition:transform 0.15s, background 0.2s; box-shadow:0 4px 14px rgba(26,86,219,0.2); display:none; }
+        .retry-button:active { transform:scale(0.95); background:var(--primary-dark); }
+        .retry-button.show { display:inline-block; }
+
+        /* ─── TOAST ─── */
+        #toast-container { position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:9999; width:90%; max-width:420px; pointer-events:none; display:flex; flex-direction:column; align-items:center; gap:8px; }
+        .toast-item { background:#0f172a; color:#fff; padding:14px 22px; border-radius:14px; font-weight:600; font-size:0.85rem; box-shadow:0 8px 32px rgba(0,0,0,0.2); animation:slideDown 0.35s ease, fadeOut 0.35s 3.5s ease forwards; text-align:center; pointer-events:auto; backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.06); width:100%; letter-spacing:0.1px; }
+        .toast-item.success { background:linear-gradient(135deg,#22c55e,#16a34a); }
+        .toast-item.error { background:linear-gradient(135deg,#ef4444,#dc2626); }
+        .toast-item.info { background:linear-gradient(135deg,#3b82f6,#1d4ed8); }
+        .toast-item.warning { background:linear-gradient(135deg,#f59e0b,#d97706); }
+        @keyframes slideDown { from { opacity:0; transform:translateY(-16px) scale(0.95); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes fadeOut { to { opacity:0; transform:translateY(-8px) scale(0.95); } }
+
+        /* ─── OFFLINE OVERLAY ─── */
+        #offlineOverlay { position:fixed; inset:0; z-index:9998; background:rgba(15,23,42,0.6); backdrop-filter:blur(16px); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.5s; }
+        #offlineOverlay.show { opacity:1; pointer-events:auto; }
+        #offlineOverlay .card { background:#fff; padding:36px 28px; border-radius:28px; text-align:center; max-width:320px; width:90%; box-shadow:0 20px 60px rgba(0,0,0,0.15); transform:scale(0.95) translateY(16px); transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+        #offlineOverlay.show .card { transform:scale(1) translateY(0); }
+        #offlineOverlay .icon { font-size:3.4rem; margin-bottom:6px; display:block; animation:pulse-icon 1.5s ease-in-out infinite; }
+        @keyframes pulse-icon { 0%,100% { transform:scale(1); opacity:0.7; } 50% { transform:scale(1.08); opacity:1; } }
+        #offlineOverlay .spinner { width:36px; height:36px; border:3px solid #e2e8f0; border-top:3px solid var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; margin:12px auto; }
+        #offlineOverlay h3 { font-size:1.1rem; color:var(--text-main); margin-bottom:4px; }
+        #offlineOverlay p { font-size:0.8rem; color:var(--text-muted); line-height:1.5; }
+
+        .loading-overlay { position:fixed; inset:0; background:rgba(15,23,42,0.5); backdrop-filter:blur(6px); display:none; justify-content:center; align-items:center; z-index:999; }
+        .loading-overlay.active { display:flex; }
+        .loading-overlay .spinner-box { background:#fff; padding:24px 32px; border-radius:20px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.15); max-width:90%; }
+        .loading-overlay .spinner-box .spinner { width:36px; height:36px; border:3px solid #e2e8f0; border-top:3px solid var(--primary); border-radius:50%; animation:spin 0.8s linear infinite; margin:0 auto 8px; }
+        .loading-overlay .spinner-box p { font-size:0.8rem; color:var(--text-muted); }
+
+        /* ─── SIDE MENU ─── */
+        .menu-overlay { position:fixed; inset:0; z-index:999; background:rgba(0,0,0,0.4); backdrop-filter:blur(6px); opacity:0; pointer-events:none; transition:opacity 0.3s; }
+        .menu-overlay.open { opacity:1; pointer-events:auto; }
+        .side-menu { position:fixed; top:0; right:0; height:100%; width:var(--menu-width); max-width:80vw; background:#fff; z-index:1000; transform:translateX(100%); transition:transform 0.35s cubic-bezier(0.22,1,0.36,1); box-shadow:-4px 0 40px rgba(0,0,0,0.06); overflow-y:auto; display:flex; flex-direction:column; }
+        .side-menu.open { transform:translateX(0); }
+        .side-menu .menu-header { padding:18px 20px 14px; background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end)); color:#fff; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,0.06); }
+        .side-menu .menu-header .brand { font-weight:700; font-size:1rem; display:flex; align-items:center; gap:8px; }
+        .side-menu .menu-header .brand img { height:28px; width:28px; border-radius:8px; background:rgba(255,255,255,0.1); padding:3px; object-fit:contain; }
+        .side-menu .menu-close { background:rgba(255,255,255,0.1); border:none; color:#fff; font-size:1.2rem; width:32px; height:32px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.2s; }
+        .side-menu .menu-close:active { background:rgba(255,255,255,0.2); }
+        .side-menu .menu-body { flex:1; padding:8px 0; overflow-y:auto; }
+        .side-menu .menu-section-title { font-size:0.6rem; text-transform:uppercase; letter-spacing:0.8px; color:#94a3b8; padding:12px 20px 4px; font-weight:700; }
+        .side-menu .menu-item { display:flex; align-items:center; gap:12px; padding:10px 20px; color:var(--text-main); font-weight:500; font-size:0.85rem; cursor:pointer; transition:background 0.15s, transform 0.1s; border:none; background:none; width:100%; text-align:left; border-radius:0; }
+        .side-menu .menu-item:active { background:var(--primary-bg); transform:scale(0.97); }
+        .side-menu .menu-item .icon { font-size:1.1rem; width:24px; text-align:center; flex-shrink:0; }
+        .side-menu .menu-item .arrow { margin-left:auto; color:#94a3b8; font-size:0.7rem; transition:transform 0.2s; }
+        .side-menu .menu-item:hover .arrow { transform:translateX(4px); }
+        .side-menu .menu-divider { height:1px; background:var(--border); margin:6px 20px; }
+        .side-menu .menu-footer { padding:12px 20px; border-top:1px solid var(--border); font-size:0.65rem; color:#94a3b8; text-align:center; }
+        .side-menu .menu-item.category-item { padding-left:36px; font-size:0.8rem; color:var(--text-muted); }
+        .side-menu .menu-item.category-item .icon { font-size:0.9rem; width:20px; }
+
+        /* ─── BUTTONS ─── */
+        .full-btn { width:100%; background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end)); color:#fff; border:none; padding:14px; font-size:0.9rem; font-weight:700; border-radius:var(--radius-sm); cursor:pointer; text-transform:uppercase; letter-spacing:0.3px; transition:var(--transition); box-shadow:0 4px 16px rgba(26,86,219,0.2); }
+        .full-btn:active { transform:scale(0.97); }
+        .full-btn.green { background:linear-gradient(135deg,#22c55e,#16a34a); box-shadow:0 4px 16px rgba(34,197,94,0.2); }
+        .full-btn.danger { background:linear-gradient(135deg,#ef4444,#dc2626); box-shadow:0 4px 16px rgba(239,68,68,0.2); }
+        .full-btn.outline { background:transparent; color:var(--primary); box-shadow:none; border:2px solid var(--primary); }
+
+        /* ─── HERO BANNER ─── */
+        .hero-banner { position:relative; margin:12px 16px 16px; border-radius:var(--radius); overflow:hidden; min-height:170px; background:linear-gradient(135deg,#1a56db,#7c3aed); box-shadow:0 8px 30px rgba(26,86,219,0.2); display:flex; align-items:center; padding:24px 20px; }
+        .hero-banner .hero-bg-pattern { position:absolute; inset:0; opacity:0.06; background-image:radial-gradient(circle at 20% 50%, #fff 1px, transparent 1px), radial-gradient(circle at 80% 20%, #fff 1px, transparent 1px); background-size:30px 30px; }
+        .hero-banner .hero-bg-glow { position:absolute; width:160px; height:160px; border-radius:50%; background:rgba(255,255,255,0.04); top:-40px; right:-40px; }
+        .hero-banner .hero-bg-glow2 { position:absolute; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,0.03); bottom:-30px; left:-30px; }
+        .hero-banner .hero-content { position:relative; z-index:2; color:#fff; flex:1; }
+        .hero-banner .hero-content .badge { display:inline-block; background:rgba(255,255,255,0.12); backdrop-filter:blur(4px); padding:2px 12px; border-radius:50px; font-size:0.5rem; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
+        .hero-banner .hero-content h1 { font-size:1.3rem; font-weight:800; line-height:1.2; margin-bottom:2px; letter-spacing:-0.3px; }
+        .hero-banner .hero-content p { font-size:0.7rem; opacity:0.9; margin-bottom:8px; line-height:1.4; }
+        .hero-banner .hero-content .hero-btn { background:rgba(255,255,255,0.12); backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,0.12); color:#fff; padding:5px 16px; border-radius:50px; font-weight:600; font-size:0.7rem; cursor:pointer; transition:all 0.2s; display:inline-flex; align-items:center; gap:6px; }
+        .hero-banner .hero-content .hero-btn:active { background:rgba(255,255,255,0.2); transform:scale(0.96); }
+        .hero-banner .hero-emoji { font-size:3rem; margin-left:6px; position:relative; z-index:2; filter:drop-shadow(0 4px 12px rgba(0,0,0,0.08)); animation:float-emoji 3s ease-in-out infinite; }
+        @keyframes float-emoji { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+
+        /* ─── CATEGORY BANNER ─── */
+        .category-banner { margin:0 16px 16px; border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); background:#fff; border:1px solid var(--border); transition:var(--transition); cursor:pointer; }
+        .category-banner:active { transform:scale(0.98); }
+        .category-banner .banner-img { width:100%; height:auto; display:block; object-fit:cover; transition:transform 0.3s; }
+        .category-banner:hover .banner-img { transform:scale(1.02); }
+        .category-banner .banner-title { padding:8px 14px 10px; font-size:0.7rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.4px; background:#fff; display:flex; align-items:center; gap:8px; }
+        .category-banner .banner-title .title-dot { width:8px; height:8px; border-radius:50%; background:var(--primary); display:inline-block; }
+
+        /* ─── CATEGORY DETAIL VIEW ─── */
+        .category-detail-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; padding:16px; }
+        .category-detail-grid .detail-card { background:#fff; border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); border:1px solid var(--border); transition:var(--transition); cursor:pointer; text-align:center; padding:12px; }
+        .category-detail-grid .detail-card:active { transform:scale(0.96); }
+        .category-detail-grid .detail-card img { width:100%; max-width:110px; height:auto; aspect-ratio:1/1; object-fit:contain; display:block; margin:0 auto; background:var(--primary-bg); border-radius:var(--radius-sm); padding:8px; transition:transform 0.3s; }
+        .category-detail-grid .detail-card:active img { transform:scale(1.04); }
+        .category-detail-grid .detail-card .detail-label { margin-top:6px; font-weight:700; font-size:0.85rem; color:var(--text-main); }
+        .category-detail-grid .detail-card .detail-sub { font-size:0.65rem; color:var(--text-muted); margin-top:2px; }
+        .category-detail-grid .detail-card .detail-shop-btn { margin-top:8px; padding:5px 14px; background:var(--primary); color:#fff; border:none; border-radius:50px; font-size:0.65rem; font-weight:600; cursor:pointer; transition:background 0.2s; }
+        .category-detail-grid .detail-card .detail-shop-btn:active { background:var(--primary-dark); }
+        .category-detail-title { padding:16px 16px 0; font-size:1.1rem; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:8px; }
+        .category-detail-title .back-icon { cursor:pointer; font-size:1.3rem; transition:transform 0.2s; }
+        .category-detail-title .back-icon:active { transform:scale(0.9); }
+        .category-detail-sub { padding:4px 16px 12px; font-size:0.8rem; color:var(--text-muted); }
+        .shop-all-btn { margin:0 16px 16px; padding:12px; background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end)); color:#fff; border:none; border-radius:var(--radius-sm); font-weight:700; font-size:0.85rem; cursor:pointer; transition:transform 0.15s, box-shadow 0.2s; box-shadow:0 4px 14px rgba(26,86,219,0.18); text-align:center; }
+        .shop-all-btn:active { transform:scale(0.97); }
+
+        /* ─── RECENTLY VIEWED ─── */
+        .recent-section { padding:0 14px 12px; margin-top:-4px; }
+        .recent-section .recent-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+        .recent-section .recent-header h4 { color:var(--text-muted); font-size:0.6rem; text-transform:uppercase; letter-spacing:0.5px; font-weight:700; }
+        .recent-section .recent-header .see-all { font-size:0.6rem; font-weight:600; color:var(--primary); cursor:pointer; opacity:0.7; transition:opacity 0.2s; }
+        .recent-section .recent-header .see-all:active { opacity:1; }
+        .recent-items { display:flex; gap:6px; overflow-x:auto; padding:3px 0 6px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+        .recent-items::-webkit-scrollbar { display:none; }
+        .recent-item { background:#fff; border:1px solid var(--border); border-radius:50px; padding:4px 14px; font-size:0.7rem; white-space:nowrap; cursor:pointer; transition:var(--transition); font-weight:600; color:var(--text-main); box-shadow:0 2px 8px rgba(0,0,0,0.03); flex-shrink:0; }
+        .recent-item:active { background:var(--primary); color:#fff; border-color:var(--primary); transform:scale(0.94); }
+        .recent-empty { font-size:0.7rem; color:#94a3b8; padding:4px 0; }
+
+        /* ─── STATS BAR ─── */
+        .stats-bar { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:0 16px 16px; }
+        .stats-bar .stat-card { background:#fff; border-radius:var(--radius-sm); padding:10px 6px; text-align:center; box-shadow:var(--shadow); border:1px solid var(--border); transition:var(--transition); }
+        .stats-bar .stat-card:active { transform:scale(0.96); }
+        .stats-bar .stat-card .num { font-size:1rem; font-weight:800; color:var(--primary); }
+        .stats-bar .stat-card .label { font-size:0.55rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.3px; font-weight:600; margin-top:1px; }
+
+        /* ─── STORE ─── */
+        .filter-row { display:flex; justify-content:space-between; padding:8px 14px; font-size:0.8rem; color:var(--text-muted); border-bottom:1px solid var(--border); background:#fff; gap:8px; flex-wrap:wrap; }
+        .filter-group { display:flex; align-items:center; gap:4px; flex:1; min-width:80px; }
+        .filter-group select { border:none; background:transparent; font-size:0.85rem; color:var(--text-main); outline:none; cursor:pointer; font-weight:600; padding:4px 0; flex:1; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 4px center; padding-right:20px; }
+        .search-area { padding:8px 14px; border-bottom:1px solid var(--border); background:#fff; }
+        .search-area input { width:100%; border:none; border-bottom:2px solid var(--primary); padding:6px 0; font-size:0.9rem; outline:none; background:transparent; transition:border-color 0.2s; }
+        .search-area input:focus { border-color:var(--primary-light); }
+        .search-area input::placeholder { color:#cbd5e1; font-size:0.8rem; }
+        .product-list { padding:4px 0; flex:1; }
+        .list-item { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-bottom:1px solid var(--border); cursor:pointer; transition:var(--transition); background:#fff; margin:0 4px; border-radius:var(--radius-xs); margin-bottom:3px; }
+        .list-item:active { background:var(--primary-bg); transform:scale(0.97); }
+        .item-info { flex:1; }
+        .item-title { font-size:0.8rem; color:var(--text-main); font-weight:600; margin-bottom:1px; text-transform:uppercase; letter-spacing:-0.2px; }
+        .item-brand { font-size:0.65rem; color:var(--text-muted); margin-bottom:1px; }
+        .item-price { font-size:0.75rem; font-weight:600; color:var(--primary); }
+        .status-indicator { width:14px; height:14px; border-radius:50%; border:3px solid var(--green); background:#fff; flex-shrink:0; }
+        .status-indicator.out { border-color:var(--red); }
+
+        /* ─── DETAILS ─── */
+        .details-content { padding:16px; flex:1; }
+        .details-image { height:150px; background:linear-gradient(135deg,var(--primary-bg),#dbeafe); border-radius:var(--radius); margin-bottom:14px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:3.2rem; }
+        .details-title-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:2px; }
+        .details-title { font-size:1rem; font-weight:700; color:var(--text-main); }
+        .details-price { font-size:1.1rem; font-weight:800; color:var(--primary); }
+        .stock-status { display:flex; align-items:center; gap:4px; font-size:0.75rem; color:var(--text-muted); margin-bottom:10px; }
+        .stock-dot { width:10px; height:10px; border-radius:50%; border:2px solid var(--green); }
+        .full-name { font-size:0.85rem; font-weight:600; color:var(--text-main); margin-bottom:2px; }
+        .brand-name { font-size:0.75rem; color:var(--text-muted); margin-bottom:14px; }
+        .qty-selector { display:flex; align-items:center; justify-content:space-between; border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px 8px; margin-top:12px; font-size:1rem; background:#fff; box-shadow:var(--shadow); }
+        .qty-btn { background:none; border:none; font-size:1.4rem; color:var(--primary); cursor:pointer; font-weight:700; width:40px; height:40px; display:flex; align-items:center; justify-content:center; border-radius:8px; transition:background 0.2s; }
+        .qty-btn:active { background:var(--primary-bg); }
+        .qty-display { font-weight:700; font-size:1.1rem; min-width:32px; text-align:center; }
+        .bottom-bar { position:fixed; bottom:var(--footer-height); left:50%; transform:translateX(-50%); width:100%; max-width:480px; background:rgba(255,255,255,0.92); backdrop-filter:blur(12px); padding:10px 14px 16px; z-index:10; border-top:1px solid var(--border); box-shadow:0 -4px 20px rgba(0,0,0,0.03); }
+
+        /* ─── CART ─── */
+        .table-view { padding:12px 16px; overflow-y:auto; flex:1; }
+        .item-card { background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; margin-bottom:10px; box-shadow:var(--shadow); transition:var(--transition); }
+        .item-card .item-name { font-weight:600; font-size:0.85rem; }
+        .item-card .item-meta { color:var(--text-muted); font-size:0.75rem; margin:2px 0 6px; }
+        .item-card .item-total { font-weight:700; color:var(--primary); font-size:0.95rem; }
+        .cart-qty-control { display:flex; align-items:center; gap:6px; margin-top:4px; }
+        .cart-qty-control .qty-btn-sm { width:28px; height:28px; border-radius:50%; border:1px solid var(--border); background:#fff; font-size:1rem; font-weight:700; color:var(--primary); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:var(--transition); }
+        .cart-qty-control .qty-btn-sm:active { background:var(--primary-bg); }
+        .cart-qty-control .qty-num { font-weight:700; font-size:0.95rem; min-width:24px; text-align:center; }
+        .cart-remove { background:var(--red); color:#fff; border:none; padding:3px 12px; border-radius:6px; cursor:pointer; font-weight:600; font-size:0.7rem; transition:opacity 0.2s; }
+        .cart-remove:active { opacity:0.7; }
+
+        /* ─── CHECKOUT ─── */
+        .checkout-form label { font-size:0.75rem; font-weight:600; color:var(--text-muted); margin-bottom:2px; display:block; }
+        .checkout-form input, .checkout-form textarea { width:100%; padding:10px 12px; margin-bottom:10px; border:1px solid var(--border); border-radius:var(--radius-xs); font-size:0.9rem; outline:none; background:var(--input-bg); transition:var(--transition); }
+        .checkout-form input:focus, .checkout-form textarea:focus { border-color:var(--primary); background:#fff; box-shadow:0 0 0 3px rgba(37,99,235,0.06); }
+
+        /* ─── ORDER HISTORY ─── */
+        .status-badge { display:inline-block; padding:2px 10px; border-radius:50px; font-size:0.6rem; font-weight:700; text-transform:uppercase; letter-spacing:0.2px; }
+        .status-pending { background:#fef3c7; color:#92400e; }
+        .status-complete { background:#d1fae5; color:#065f46; }
+        .flex-between { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; }
+        .text-muted { color:var(--text-muted); }
+
+        /* ─── INVOICE ─── */
+        .invoice-wrapper { background:#fff; padding:20px; border:1px solid var(--border); border-radius:var(--radius); margin-bottom:12px; box-shadow:var(--shadow); }
+        .invoice-header { text-align:center; margin-bottom:14px; border-bottom:2px solid var(--primary); padding-bottom:10px; }
+        .invoice-header h2 { font-size:1.1rem; color:var(--primary); }
+        .invoice-details { font-size:0.8rem; color:#475569; margin-bottom:12px; line-height:1.6; }
+        .invoice-table { width:100%; border-collapse:collapse; margin-bottom:12px; font-size:0.8rem; }
+        .invoice-table th { background:var(--primary-bg); padding:6px 8px; text-align:left; border-bottom:2px solid var(--border); font-weight:600; }
+        .invoice-table td { padding:6px 8px; border-bottom:1px solid var(--border); }
+        .invoice-total { text-align:right; font-size:1rem; font-weight:800; color:var(--primary); }
+
+        /* ─── DYNAMIC PAGE VIEW ─── */
+        .page-view-container { padding:16px 20px 20px; flex:1; }
+        .page-view-container .page-icon-big { font-size:2.8rem; display:block; text-align:center; margin-bottom:12px; }
+        .page-view-container h1 { font-size:1.4rem; font-weight:800; color:var(--text-main); text-align:center; margin-bottom:4px; }
+        .page-view-container .page-type-badge { text-align:center; font-size:0.65rem; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:16px; display:block; }
+        .page-view-container .page-content { font-size:0.95rem; line-height:1.9; color:#1e293b; }
+        .page-view-container .page-content h2 { font-size:1.2rem; font-weight:700; color:var(--primary); margin:1.2em 0 0.4em; }
+        .page-view-container .page-content h3 { font-size:1rem; font-weight:700; color:var(--text-main); margin:1em 0 0.3em; }
+        .page-view-container .page-content p { margin-bottom:0.8em; line-height:1.8; }
+        .page-view-container .page-content ul { padding-left:20px; margin-bottom:0.8em; }
+        .page-view-container .page-content ul li { margin-bottom:0.4em; list-style-type:disc; }
+        .page-view-container .page-content .highlight-box { background:var(--primary-bg); padding:14px 18px; border-radius:var(--radius-sm); border-left:4px solid var(--primary); margin:14px 0; }
+        .page-view-container .page-content .contact-item { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+        .page-view-container .page-content .contact-item .icon { font-size:1.2rem; width:32px; height:32px; background:var(--primary-bg); border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+        .page-view-container .page-content .contact-item .info { flex:1; }
+        .page-view-container .page-content .contact-item .info .label { font-weight:600; color:var(--text-main); font-size:0.8rem; }
+        .page-view-container .page-content .contact-item .info .value { color:var(--text-muted); font-size:0.75rem; }
+        .page-view-container .page-content .contact-item .action-btn { background:var(--primary); color:#fff; border:none; padding:4px 14px; border-radius:50px; font-size:0.65rem; font-weight:600; cursor:pointer; transition:background 0.2s; }
+        .page-view-container .page-content .contact-item .action-btn:active { background:var(--primary-dark); }
+        .page-view-container .page-content .action-btn-email { display:inline-block; margin-top:8px; padding:8px 24px; background:var(--primary); color:#fff; border:none; border-radius:50px; font-size:0.85rem; font-weight:600; cursor:pointer; transition:background 0.2s; text-decoration:none; }
+        .page-view-container .page-content .action-btn-email:active { background:var(--primary-dark); }
+        .page-view-container .page-footer-timestamp { margin-top:20px; text-align:center; font-size:0.7rem; color:#94a3b8; border-top:1px solid var(--border); padding-top:14px; }
+
+        /* ─── EMPTY STATE ─── */
+        .empty-state { text-align:center; padding:40px 16px; color:var(--text-muted); }
+        .empty-state .icon { font-size:2.8rem; display:block; margin-bottom:10px; }
+        .empty-state .title { font-size:0.95rem; font-weight:600; color:var(--text-main); }
+        .empty-state .sub { font-size:0.8rem; margin-top:2px; }
+
+        /* ─── RESPONSIVE ─── */
+        @media (max-width:420px) {
+            .hero-banner { min-height:140px; padding:18px 16px; }
+            .hero-banner .hero-content h1 { font-size:1.1rem; }
+            .hero-banner .hero-emoji { font-size:2.4rem; }
+            .header .brand { font-size:0.8rem; }
+            .header .brand img { height:30px; width:30px; }
+            .details-image { height:130px; font-size:2.8rem; }
+            #offlineOverlay .card { padding:28px 20px; }
+            #offlineOverlay .icon { font-size:2.8rem; }
+            .side-menu { width:85vw; }
+            .recent-item { font-size:0.65rem; padding:4px 12px; }
+            #loadingScreen .loader-logo { width:90px; height:90px; padding:16px; }
+            #loadingScreen .loader-title { font-size:1.3rem; }
+            #loadingScreen .loader-bar-wrap { width:180px; }
+            .category-detail-grid { grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
+            .header { padding:12px 14px; min-height:60px; }
+            .app-footer { padding:10px 16px; min-height:60px; font-size:0.65rem; }
+            .bottom-bar { padding:10px 14px 14px; }
+            .exit-dialog { padding:24px 20px 20px; }
+            .exit-dialog .exit-icon { font-size:2.8rem; }
+            .exit-dialog h3 { font-size:1rem; }
+            .page-view-container { padding:12px 16px 16px; }
+            .page-view-container h1 { font-size:1.2rem; }
+        }
+        @media (min-width:480px) { .app-footer { font-size:0.8rem; padding:14px 24px; } }
+
+        .view::-webkit-scrollbar, .side-menu::-webkit-scrollbar { width:3px; }
+        .view::-webkit-scrollbar-track, .side-menu::-webkit-scrollbar-track { background:transparent; }
+        .view::-webkit-scrollbar-thumb, .side-menu::-webkit-scrollbar-thumb { background:var(--border); border-radius:10px; }
+    </style>
+</head>
+<body>
+
+    <!-- ─── EXIT CONFIRMATION ─── -->
+    <div class="exit-overlay" id="exitOverlay">
+        <div class="exit-dialog">
+            <span class="exit-icon">👋</span>
+            <h3>Exit App?</h3>
+            <p>Are you sure you want to close GSM MART 72?</p>
+            <div class="exit-buttons">
+                <button class="btn-cancel" onclick="closeExitDialog()">Cancel</button>
+                <button class="btn-exit" onclick="confirmExit()">Exit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── LOADING SCREEN ─── -->
+    <div id="loadingScreen">
+        <img src="logo1.png" alt="GSM MART 72" class="loader-logo" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22%3E%3Crect width=%22120%22 height=%22120%22 fill=%22%23eff6ff%22 rx=%2260%22/%3E%3Ctext x=%2260%22 y=%2268%22 text-anchor=%22middle%22 font-size=%2240%22 font-weight=%22800%22 font-family=%22Arial%22 fill=%22%231a56db%22%3EGSM%3C/text%3E%3C/svg%3E'" />
+        <div class="loader-title">GSM MART 72</div>
+        <div class="loader-sub">Keypad Mobile LCD Screens</div>
+        <div class="loader-bar-wrap"><div class="loader-bar" id="loaderBar" style="width:0%;"></div></div>
+        <div class="loader-status">
+            <span class="status-icon loading-icon" id="loaderIcon">⏳</span>
+            <span class="status-text" id="loaderText">Connecting to server...</span>
+            <button class="retry-button" id="retryButton" onclick="retryConnection()">🔄 Retry Now</button>
+        </div>
+    </div>
+
+    <!-- ─── TOAST ─── -->
+    <div id="toast-container"></div>
+
+    <!-- ─── OFFLINE OVERLAY ─── -->
+    <div id="offlineOverlay">
+        <div class="card">
+            <span class="icon">📡</span>
+            <div class="spinner"></div>
+            <h3>No Internet Connection</h3>
+            <p>Please check your network and try again.</p>
+        </div>
+    </div>
+
+    <!-- ─── LOADING OVERLAY ─── -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner-box">
+            <div class="spinner"></div>
+            <p id="loadingText">Loading...</p>
+        </div>
+    </div>
+
+    <!-- ─── SIDE MENU ─── -->
+    <div class="menu-overlay" id="menuOverlay" onclick="closeMenu()"></div>
+    <nav class="side-menu" id="sideMenu">
+        <div class="menu-header">
+            <div class="brand"><img src="logo1.png" alt="GSM MART 72" onerror="this.style.display='none'" /><span>GSM MART 72</span></div>
+            <button class="menu-close" onclick="closeMenu()">✕</button>
+        </div>
+        <div class="menu-body">
+            <div class="menu-section-title">Navigation</div>
+            <button class="menu-item" onclick="closeMenu();openDashboard();"><span class="icon">🏠</span> Home <span class="arrow">→</span></button>
+            <div class="menu-section-title" style="margin-top:8px;">Categories</div>
+            <button class="menu-item category-item" onclick="closeMenu();filterByGroup('1.8');"><span class="icon">📱</span> 1.8″ Keypad LCD <span class="arrow">→</span></button>
+            <button class="menu-item category-item" onclick="closeMenu();filterByGroup('2.4');"><span class="icon">📱</span> 2.4″ Keypad LCD <span class="arrow">→</span></button>
+            <button class="menu-item category-item" onclick="closeMenu();filterByGroup('2.8');"><span class="icon">📱</span> 2.8″ Keypad LCD <span class="arrow">→</span></button>
+            <button class="menu-item category-item" onclick="closeMenu();filterByGroup('CHINA LCD');"><span class="icon">📱</span> CHINA LCD <span class="arrow">→</span></button>
+            <div class="menu-divider"></div>
+            <div class="menu-section-title">Information</div>
+            <button class="menu-item" onclick="closeMenu();openPage('about');"><span class="icon">ℹ️</span> About Us <span class="arrow">→</span></button>
+            <button class="menu-item" onclick="closeMenu();openPage('privacy');"><span class="icon">🔒</span> Privacy Policy <span class="arrow">→</span></button>
+            <button class="menu-item" onclick="closeMenu();openPage('contact');"><span class="icon">📞</span> Contact Us <span class="arrow">→</span></button>
+            <button class="menu-item" onclick="closeMenu();openPage('gmail');"><span class="icon">✉️</span> Gmail <span class="arrow">→</span></button>
+            <div class="menu-divider"></div>
+            <button class="menu-item" onclick="closeMenu();openOrderHistory();"><span class="icon">📋</span> Order History <span class="arrow">→</span></button>
+            <button class="menu-item" onclick="closeMenu();openCart();"><span class="icon">🛒</span> Your Cart <span class="arrow">→</span></button>
+        </div>
+        <div class="menu-footer">GSM MART 72 © 2026</div>
+    </nav>
+
+    <div class="app-container" id="mainApp">
+
+        <!-- ===== DASHBOARD / HOME ===== -->
+        <div id="view-dashboard" class="view active">
+            <div class="header">
+                <div class="left-section">
+                    <div class="brand" onclick="openDashboard()">
+                        <img src="logo1.png" alt="GSM MART 72" onerror="this.style.display='none'" />
+                        <span class="brand-text">GSM MART 72 <small>Keypad LCD Screens</small></span>
+                    </div>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                    <button class="icon-btn" onclick="openCart()">🛒<span class="cart-badge" id="cartBadge">0</span></button>
+                </div>
+            </div>
+
+            <!-- Hero Banner -->
+            <div class="hero-banner">
+                <div class="hero-bg-pattern"></div>
+                <div class="hero-bg-glow"></div>
+                <div class="hero-bg-glow2"></div>
+                <div class="hero-content">
+                    <span class="badge">🔥 Premium Quality</span>
+                    <h1>GSM MART 72</h1>
+                    <p>Your Trusted Source for Keypad Mobile LCD Screens</p>
+                    <button class="hero-btn" onclick="openStore()">Shop Now →</button>
+                </div>
+                <div class="hero-emoji">📱</div>
+            </div>
+
+            <!-- Recently Viewed -->
+            <div class="recent-section">
+                <div class="recent-header"><h4>🔥 Recently Viewed</h4><span class="see-all" onclick="openStore()">See All →</span></div>
+                <div class="recent-items" id="recentItems"><span class="recent-empty">No recently viewed items</span></div>
+            </div>
+
+            <!-- ─── CATEGORY BANNERS ─── -->
+            <div class="category-banner" onclick="openCategoryDetail('GSM MART72', 'Mart72 with Light Paper', 'mart72withlightpaper')">
+                <img src="mart72withlightpaper.png" alt="Mart72 with Light Paper" class="banner-img" onerror="this.style.display='none'" />
+                <div class="banner-title"><span class="title-dot"></span> Mart72 with Light Paper</div>
+            </div>
+
+            <div class="category-banner" onclick="openCategoryDetail('GSM MART72', 'Mart72 without Light Paper', 'mart72withoutlightpaper')">
+                <img src="mart72withoutlightpaper.png" alt="Mart72 without Light Paper" class="banner-img" onerror="this.style.display='none'" />
+                <div class="banner-title"><span class="title-dot"></span> Mart72 without Light Paper</div>
+            </div>
+
+            <div class="category-banner" onclick="openCategoryDetail('CHINA LCD', 'China LCD', 'chinalcd')">
+                <img src="chinalcd.png" alt="China LCD" class="banner-img" onerror="this.style.display='none'" />
+                <div class="banner-title"><span class="title-dot"></span> China LCD</div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-bar">
+                <div class="stat-card"><div class="num" id="totalProductsStat">0</div><div class="label">Products</div></div>
+                <div class="stat-card"><div class="num" id="totalOrdersStat">0</div><div class="label">Orders</div></div>
+                <div class="stat-card"><div class="num" id="cartItemsStat">0</div><div class="label">In Cart</div></div>
+            </div>
+
+            <!-- ─── FOOTER ─── -->
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== CATEGORY DETAIL VIEW ===== -->
+        <div id="view-category-detail" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">Category</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn" onclick="openCart()">🛒<span class="cart-badge" id="cartBadge4">0</span></button>
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div style="flex:1;overflow-y:auto;padding-top:4px;">
+                <div class="category-detail-title">
+                    <span class="back-icon" onclick="goBack()">‹</span>
+                    <span id="categoryDetailHeading">Category</span>
+                </div>
+                <div class="category-detail-sub" id="categoryDetailSub">Select your screen size</div>
+                <div class="category-detail-grid" id="categoryDetailGrid"></div>
+                <div class="shop-all-btn" id="shopAllBtn" onclick="shopAllInCategory()">🛒 Shop All in this Category</div>
+            </div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== STORE ===== -->
+        <div id="view-store" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">STORE</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn" onclick="openCart()">🛒<span class="cart-badge" id="cartBadge2">0</span></button>
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="filter-row">
+                <div class="filter-group"><span style="color:var(--text-muted);">Brand</span><select id="filterCompany" onchange="onCompanyChange()"><option value="All">All</option></select></div>
+                <div class="filter-group"><span style="color:var(--text-muted);">Group</span><select id="filterGroup" onchange="onGroupChange()"><option value="All">All</option></select></div>
+            </div>
+            <div class="search-area"><input type="text" placeholder="Search products…" id="searchInput" onkeyup="renderStore()"></div>
+            <div class="product-list" id="productList"></div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== DETAILS ===== -->
+        <div id="view-details" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">Details</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn" onclick="openCart()">🛒<span class="cart-badge" id="cartBadge3">0</span></button>
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="details-content" id="detailsContent"></div>
+            <div class="bottom-bar"><button class="full-btn" id="cartActionBtn" onclick="toggleCartItem()">ADD TO CART</button></div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== CART ===== -->
+        <div id="view-cart" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">Your Cart</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="table-view" id="cartContent"></div>
+            <div class="bottom-bar">
+                <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-weight:700;font-size:0.95rem;"><span>Total:</span><span id="cartTotal" style="color:var(--primary);">Rs 0</span></div>
+                <button class="full-btn" onclick="proceedToCheckout()">PROCEED TO CHECKOUT</button>
+            </div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== CHECKOUT ===== -->
+        <div id="view-checkout" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">Checkout</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="table-view">
+                <h3 style="margin-bottom:10px;font-size:1rem;">📦 Delivery Information</h3>
+                <form class="checkout-form" id="checkoutForm" onsubmit="submitOrder(event)">
+                    <label>Full Name</label><input type="text" id="c-name" placeholder="Enter your name" required>
+                    <label>Phone Number</label><input type="tel" id="c-phone" placeholder="03XXXXXXXXX" required>
+                    <label>Complete Address</label><textarea id="c-address" rows="2" placeholder="House/Shop no, Street, City" required></textarea>
+                    <div style="display:flex;justify-content:space-between;font-weight:700;font-size:0.95rem;margin:12px 0 16px;"><span>Grand Total:</span><span id="checkoutTotal" style="color:var(--primary);">Rs 0</span></div>
+                    <button type="submit" class="full-btn">PLACE FINAL ORDER</button>
+                </form>
+            </div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== ORDER HISTORY ===== -->
+        <div id="view-order-history" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">Order History</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="table-view" id="userOrderHistory"></div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== INVOICE ===== -->
+        <div id="view-invoice" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;">Invoice</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="table-view" id="invoiceContentWrapper">
+                <div id="invoiceBoxToExport" class="invoice-wrapper"></div>
+                <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+                    <button class="full-btn" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);flex:1;" onclick="window.print()">🖨️ PRINT / PDF</button>
+                </div>
+            </div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+        <!-- ===== DYNAMIC PAGE VIEW ===== -->
+        <div id="view-page" class="view">
+            <div class="header">
+                <div class="left-section">
+                    <button class="icon-btn back-btn" onclick="goBack()">←</button>
+                    <span style="font-weight:700;font-size:0.9rem;" id="pageHeaderTitle">Page</span>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn menu-btn" onclick="toggleMenu()">☰</button>
+                </div>
+            </div>
+            <div class="page-view-container" id="pageViewContainer">
+                <div id="pageContentDisplay"></div>
+            </div>
+            <div class="app-footer">
+                <span>Made with <span class="footer-heart">❤️</span> by</span>
+                <strong>GSM MART 72</strong>
+                <span class="footer-sub">© 2026 All rights reserved</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "firebase/app";
+        import { getAnalytics } from "firebase/analytics";
+        import { getFirestore, collection, doc, getDocs, addDoc, updateDoc, query, orderBy, serverTimestamp, onSnapshot } from "firebase/firestore";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC3D13IWqBY3C7poTyZFVZnZUH5I5ZjjQg",
+            authDomain: "shop-4bd90.firebaseapp.com",
+            databaseURL: "https://shop-4bd90-default-rtdb.firebaseio.com",
+            projectId: "shop-4bd90",
+            storageBucket: "shop-4bd90.firebasestorage.app",
+            messagingSenderId: "309963070088",
+            appId: "1:309963070088:web:255e3baa04164d9143dd3d",
+            measurementId: "G-60N1R4LK51"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        const db = getFirestore(app);
+        const productsCol = collection(db, 'products');
+        const ordersCol = collection(db, 'orders');
+        const pagesCol = collection(db, 'pages');
+
+        let allProducts = [], cart = [], orders = [], allPages = [];
+        let currentActiveProductId = null, tempQty = 1, invoiceFromHistory = false;
+        let productsUnsubscribe = null, ordersUnsubscribe = null, pagesUnsubscribe = null;
+        let loadingStarted = false, loadingComplete = false;
+        let viewHistory = ['view-dashboard'];
+        let loaderProgress = 0, loaderInterval = null;
+
+        // ─── CATEGORY DATA ───
+        const categoryData = {
+            'mart72withlightpaper': {
+                brand: 'GSM MART72',
+                title: 'Mart72 with Light Paper',
+                subItems: [
+                    { image: '1.8.png', group: '1.8', label: '1.8″' },
+                    { image: '2.4.png', group: '2.4', label: '2.4″' },
+                    { image: '2.8.png', group: '2.8', label: '2.8″' }
+                ]
+            },
+            'mart72withoutlightpaper': {
+                brand: 'GSM MART72',
+                title: 'Mart72 without Light Paper',
+                subItems: [
+                    { image: '1.8wl.png', group: 'W/L 1.8', label: '1.8″' },
+                    { image: '2.4wl.png', group: 'W/L 2.4', label: '2.4″' },
+                    { image: '2.8wl.png', group: 'W/L 2.8', label: '2.8″' }
+                ]
+            },
+            'chinalcd': {
+                brand: 'CHINA LCD',
+                title: 'China LCD',
+                subItems: [
+                    { image: 'china1.8.png', group: 'china1.8', label: '1.8″' },
+                    { image: 'china2.0.png', group: 'china2.0', label: '2.0″' },
+                    { image: 'china2.4.png', group: 'china2.4', label: '2.4″' },
+                    { image: 'china2.8.png', group: 'china2.8', label: '2.8″' },
+                    { image: 'china3.5.png', group: 'china3.5', label: '3.5″' },
+                    { image: 'china3.0.png', group: 'china3.0', label: '3.0″' },
+                    { image: 'chinanokiaseries.png', group: 'chinanokia', label: 'Nokia Series' }
+                ]
+            }
+        };
+
+        let currentCategoryKey = null, currentBrand = '';
+
+        // ─── EXIT DIALOG ───
+        let exitCallback = null;
+
+        function showExitDialog(callback) {
+            exitCallback = callback;
+            document.getElementById('exitOverlay').classList.add('show');
+        }
+        window.closeExitDialog = function() {
+            document.getElementById('exitOverlay').classList.remove('show');
+            exitCallback = null;
+        };
+        window.confirmExit = function() {
+            document.getElementById('exitOverlay').classList.remove('show');
+            if (exitCallback) { exitCallback(); }
+            else { window.close(); }
+        };
+
+        // ─── TOAST ───
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `toast-item ${type}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 3500);
+        }
+        function showLoading(msg = 'Loading...') {
+            document.getElementById('loadingText').textContent = msg;
+            document.getElementById('loadingOverlay').classList.add('active');
+        }
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.remove('active');
+        }
+
+        // ─── LOADING SCREEN ───
+        const loaderBar = document.getElementById('loaderBar');
+        const loaderText = document.getElementById('loaderText');
+        const loaderIcon = document.getElementById('loaderIcon');
+        const retryButton = document.getElementById('retryButton');
+
+        function updateLoaderStatus(type, message) {
+            loaderText.textContent = message;
+            loaderText.className = 'status-text';
+            if (type === 'error') {
+                loaderText.classList.add('error');
+                loaderIcon.className = 'status-icon error-icon';
+                loaderIcon.textContent = '📡';
+                retryButton.classList.add('show');
+                if (loaderProgress < 50) { loaderProgress = 50; loaderBar.style.width = loaderProgress + '%'; }
+                clearInterval(loaderInterval);
+            } else if (type === 'success') {
+                loaderText.classList.add('success');
+                loaderIcon.className = 'status-icon success-icon';
+                loaderIcon.textContent = '✅';
+                retryButton.classList.remove('show');
+                loaderProgress = 100;
+                loaderBar.style.width = '100%';
+                clearInterval(loaderInterval);
+            } else {
+                loaderIcon.className = 'status-icon loading-icon';
+                loaderIcon.textContent = '⏳';
+                retryButton.classList.remove('show');
+            }
+        }
+
+        function startLoader() {
+            loaderProgress = 0;
+            loaderBar.style.width = '0%';
+            clearInterval(loaderInterval);
+            if (navigator.onLine) {
+                updateLoaderStatus('loading', 'Connecting...');
+                loaderInterval = setInterval(() => {
+                    if (loaderProgress < 100) {
+                        loaderProgress += 2;
+                        if (loaderProgress > 100) loaderProgress = 100;
+                        loaderBar.style.width = loaderProgress + '%';
+                        if (loaderProgress >= 100) {
+                            clearInterval(loaderInterval);
+                            updateLoaderStatus('loading', 'Almost ready...');
+                        }
+                    }
+                }, 50);
+            } else {
+                updateLoaderStatus('error', 'No Internet Connection');
+            }
+        }
+
+        function hideLoadingScreen() {
+            if (loadingComplete) return;
+            loadingComplete = true;
+            updateLoaderStatus('success', 'Ready!');
+            setTimeout(() => {
+                document.getElementById('loadingScreen').classList.add('hidden');
+            }, 500);
+        }
+
+        function showNoInternet() { updateLoaderStatus('error', 'No Internet Connection'); }
+        function showConnecting() { startLoader(); }
+
+        window.retryConnection = function() {
+            if (navigator.onLine) {
+                startLoader();
+                retryButton.classList.remove('show');
+                if (!loadingStarted) loadProducts();
+                else checkConnectionAndLoad();
+            } else {
+                showNoInternet();
+                showToast('Still offline. Please check your connection.', 'warning');
+            }
+        };
+
+        function checkConnectionAndLoad() {
+            if (navigator.onLine) {
+                startLoader();
+                if (!loadingStarted) loadProducts();
+                else loadProducts();
+            } else {
+                showNoInternet();
+                setTimeout(checkConnectionAndLoad, 3000);
+            }
+        }
+
+        // ─── OFFLINE ───
+        function updateConnectionStatus() {
+            const overlay = document.getElementById('offlineOverlay');
+            if (navigator.onLine) {
+                overlay.classList.remove('show');
+                if (!loadingComplete && !document.getElementById('loadingScreen').classList.contains('hidden')) checkConnectionAndLoad();
+            } else {
+                overlay.classList.add('show');
+                if (!loadingComplete && !document.getElementById('loadingScreen').classList.contains('hidden')) showNoInternet();
+            }
+        }
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+
+        // ─── LOCAL STORAGE ───
+        const CART_KEY = 'gsm_cart';
+        const ORDERS_KEY = 'gsm_orders';
+        const RECENT_KEY = 'gsm_recent';
+
+        function loadCart() { try { const data = localStorage.getItem(CART_KEY); cart = data ? JSON.parse(data) : []; } catch { cart = []; } updateCartBadge(); }
+        function saveCart() { localStorage.setItem(CART_KEY, JSON.stringify(cart)); updateCartBadge(); updateDashboardStats(); }
+        function loadOrders() { try { const data = localStorage.getItem(ORDERS_KEY); orders = data ? JSON.parse(data) : []; } catch { orders = []; } }
+        function saveOrders() { localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)); updateDashboardStats(); }
+        function loadRecent() { try { const data = localStorage.getItem(RECENT_KEY); return data ? JSON.parse(data) : []; } catch { return []; } }
+        function saveRecent(ids) { localStorage.setItem(RECENT_KEY, JSON.stringify(ids)); }
+
+        // ─── UI HELPERS ───
+        window.switchView = function(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            const el = document.getElementById(viewId);
+            if (el) el.classList.add('active');
+            if (viewHistory.length === 0 || viewHistory[viewHistory.length - 1] !== viewId) {
+                viewHistory.push(viewId);
+            }
+            if (viewHistory.length > 20) viewHistory.shift();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            closeMenu();
+        };
+
+        window.goBack = function() {
+            const activeView = document.querySelector('.view.active');
+            if (activeView && activeView.id === 'view-dashboard') {
+                showExitDialog(() => {
+                    if (window.close) { window.close(); }
+                    else { window.location.href = 'about:blank'; }
+                });
+                return;
+            }
+            if (viewHistory.length > 1) {
+                viewHistory.pop();
+                const previous = viewHistory[viewHistory.length - 1];
+                if (previous && document.getElementById(previous)) {
+                    switchView(previous);
+                    return;
+                }
+            }
+            openDashboard();
+        };
+
+        function updateCartBadge() {
+            const count = cart.reduce((sum, i) => sum + i.qty, 0);
+            document.querySelectorAll('.cart-badge').forEach(el => { el.textContent = count; el.classList.toggle('show', count > 0); });
+        }
+
+        function updateDashboardStats() {
+            document.getElementById('totalProductsStat').textContent = allProducts.length || 0;
+            document.getElementById('totalOrdersStat').textContent = orders.length || 0;
+            const count = cart.reduce((sum, i) => sum + i.qty, 0);
+            document.getElementById('cartItemsStat').textContent = count;
+        }
+
+        // ─── MENU ───
+        window.toggleMenu = function() {
+            const menu = document.getElementById('sideMenu');
+            const isOpen = menu.classList.contains('open');
+            if (isOpen) closeMenu(); else openMenu();
+        };
+        function openMenu() { document.getElementById('sideMenu').classList.add('open'); document.getElementById('menuOverlay').classList.add('open'); document.body.style.overflow = 'hidden'; }
+        window.closeMenu = function() { document.getElementById('sideMenu').classList.remove('open'); document.getElementById('menuOverlay').classList.remove('open'); document.body.style.overflow = ''; };
+
+        // ─── NAVIGATION ───
+        window.openDashboard = function() { switchView('view-dashboard'); updateDashboardStats(); renderRecentItems(); };
+        window.openStore = function() { switchView('view-store'); populateFilters(); renderStore(); renderRecentItems(); };
+        window.openCart = function() { switchView('view-cart'); renderCart(); };
+        window.openOrderHistory = function() { switchView('view-order-history'); renderOrderHistory(); };
+
+        // ─── PAGE VIEW ───
+        window.openPage = function(pageType) {
+            const page = allPages.find(p => p.type === pageType);
+            const container = document.getElementById('pageContentDisplay');
+            const headerTitle = document.getElementById('pageHeaderTitle');
+            const pageTypeLabels = { about: 'About Us', contact: 'Contact Us', privacy: 'Privacy Policy', gmail: 'Gmail' };
+            const pageIcons = { about: '📖', contact: '📞', privacy: '🔒', gmail: '✉️' };
+            const defaultContent = {
+                about: `<div class="page-content">
+                    <h2>About Us – GSM MART 72</h2>
+                    <p><strong>Welcome to GSM MART 72</strong></p>
+                    <p>GSM MART 72 is a trusted supplier of <strong>Keypad Mobile LCD Screens</strong> and related replacement parts. We specialize in providing high-quality LCD displays for keypad mobile phones, helping mobile technicians, repair shops, and retailers find reliable replacement screens at competitive prices.</p>
+                    <p>Our focus is on delivering durable and tested keypad mobile LCDs for various brands and models. We are committed to quality, customer satisfaction, and fast service.</p>
+                    <div class="highlight-box"><strong>GSM MART 72</strong><br>Your Trusted Source for Keypad Mobile LCD Screens 📱🔧</div>
+                    <p><strong>📞 Phone:</strong> 0345-8029168</p>
+                    <p><strong>📧 Email:</strong> saif165213@gmail.com</p>
+                </div>`,
+                privacy: `<div class="page-content">
+                    <h2>Privacy Policy – GSM MART 72</h2>
+                    <p><em>Last Updated: June 2026</em></p>
+                    <p>We respect your privacy and are committed to protecting your personal information.</p>
+                    <h3>📋 Information We Collect</h3>
+                    <ul><li>Full Name</li><li>Phone Number</li><li>Email Address</li><li>Shipping Address</li><li>Order Details</li></ul>
+                    <h3>🔒 Information Sharing</h3>
+                    <p>We do not sell, rent, or trade your personal information to third parties.</p>
+                    <h3>📞 Contact Us</h3>
+                    <p>📞 Phone: 0345-8029168</p>
+                    <p>📧 Email: saif165213@gmail.com</p>
+                </div>`,
+                contact: `<div class="page-content">
+                    <h2>📞 Contact Us</h2>
+                    <p style="margin-bottom:14px;">We'd love to hear from you! Reach out to us through any of the channels below.</p>
+                    <div class="contact-item"><div class="icon">📱</div><div class="info"><div class="label">Phone</div><div class="value">0345-8029168</div></div><button class="action-btn" onclick="window.location.href='tel:03458029168'">Call</button></div>
+                    <div class="contact-item"><div class="icon">✉️</div><div class="info"><div class="label">Email</div><div class="value">saif165213@gmail.com</div></div><button class="action-btn" onclick="window.location.href='mailto:saif165213@gmail.com'">Email</button></div>
+                    <div class="contact-item"><div class="icon">📍</div><div class="info"><div class="label">Address</div><div class="value">GSM MART 72, Pakistan</div></div></div>
+                    <div class="contact-item"><div class="icon">🕐</div><div class="info"><div class="label">Business Hours</div><div class="value">Mon–Sat: 9:00 AM – 8:00 PM</div></div></div>
+                    <div style="margin-top:16px;padding:14px;background:var(--primary-bg);border-radius:var(--radius-sm);border-left:4px solid var(--primary);">
+                        <p style="font-weight:600;color:var(--text-main);">💬 Need help with your order?</p>
+                        <p style="font-size:0.85rem;color:var(--text-muted);">Feel free to call or email us — we're here to assist you.</p>
+                    </div>
+                </div>`,
+                gmail: `<div class="page-content">
+                    <h2>✉️ Gmail</h2>
+                    <p>You can reach us directly via email at:</p>
+                    <div style="background:var(--primary-bg);padding:20px;border-radius:var(--radius);text-align:center;margin:16px 0;">
+                        <div style="font-size:3rem;margin-bottom:8px;">📧</div>
+                        <p style="font-size:1.2rem;font-weight:700;color:var(--primary);">saif165213@gmail.com</p>
+                        <p style="font-size:0.85rem;color:var(--text-muted);">Click the button below to send us an email.</p>
+                        <button onclick="window.location.href='mailto:saif165213@gmail.com'" style="margin-top:12px;padding:8px 28px;background:var(--primary);color:#fff;border:none;border-radius:50px;font-size:0.85rem;font-weight:600;cursor:pointer;">📧 Send Email</button>
+                    </div>
+                    <p>We typically respond within 24 hours.</p>
+                </div>`
+            };
+
+            const icon = pageIcons[pageType] || '📄';
+            const typeLabel = pageTypeLabels[pageType] || pageType;
+            headerTitle.textContent = typeLabel;
+
+            if (page && page.content) {
+                container.innerHTML = `
+                    <span class="page-icon-big">${page.icon || icon}</span>
+                    <h1>${page.title || typeLabel}</h1>
+                    <span class="page-type-badge">${typeLabel}</span>
+                    <div class="page-content">${page.content}</div>
+                    <div class="page-footer-timestamp">${page.updatedAt ? `Last updated: ${new Date(page.updatedAt.seconds * 1000).toLocaleString()}` : page.createdAt ? `Created: ${new Date(page.createdAt.seconds * 1000).toLocaleString()}` : ''}</div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <span class="page-icon-big">${icon}</span>
+                    <h1>${typeLabel}</h1>
+                    <span class="page-type-badge">${typeLabel}</span>
+                    ${defaultContent[pageType] || '<p>Page content not available.</p>'}
+                `;
+            }
+            switchView('view-page');
+        };
+
+        // ─── CATEGORY DETAIL ───
+        window.openCategoryDetail = function(brand, title, key) {
+            currentCategoryKey = key;
+            currentBrand = brand;
+            const data = categoryData[key];
+            if (!data) return;
+
+            document.getElementById('categoryDetailHeading').textContent = title;
+            document.getElementById('categoryDetailSub').textContent = `Select your screen size from ${title}`;
+
+            const grid = document.getElementById('categoryDetailGrid');
+            grid.innerHTML = '';
+            data.subItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'detail-card';
+                card.innerHTML = `
+                    <img src="${item.image}" alt="${item.label}" onerror="this.style.display='none'" />
+                    <div class="detail-label">${item.label}</div>
+                    <div class="detail-sub">Click to browse</div>
+                    <button class="detail-shop-btn" onclick="redirectToStore('${brand}', '${item.group}')">Shop Now</button>
+                `;
+                card.addEventListener('click', function(e) {
+                    if (e.target.classList.contains('detail-shop-btn')) return;
+                    redirectToStore(brand, item.group);
+                });
+                grid.appendChild(card);
+            });
+
+            document.getElementById('shopAllBtn').onclick = function() {
+                redirectToStore(brand, 'All');
+            };
+
+            switchView('view-category-detail');
+        };
+
+        window.shopAllInCategory = function() {
+            if (currentCategoryKey) {
+                const data = categoryData[currentCategoryKey];
+                if (data) redirectToStore(data.brand, 'All');
+            }
+        };
+
+        // ─── REDIRECT TO STORE WITH BRAND + GROUP ───
+        window.redirectToStore = function(brand, group) {
+            sessionStorage.setItem('gsm_redirect_brand', brand);
+            sessionStorage.setItem('gsm_redirect_group', group);
+            switchView('view-store');
+            setTimeout(() => {
+                populateFilters();
+                const savedBrand = sessionStorage.getItem('gsm_redirect_brand');
+                const savedGroup = sessionStorage.getItem('gsm_redirect_group');
+                if (savedBrand && savedBrand !== 'All' && savedBrand !== 'null') {
+                    const cSel = document.getElementById('filterCompany');
+                    if (Array.from(cSel.options).some(opt => opt.value === savedBrand)) {
+                        cSel.value = savedBrand;
+                    } else {
+                        const opt = document.createElement('option');
+                        opt.value = savedBrand;
+                        opt.textContent = savedBrand;
+                        cSel.appendChild(opt);
+                        cSel.value = savedBrand;
+                    }
+                    updateGroupFilter(savedBrand);
+                }
+                if (savedGroup && savedGroup !== 'All' && savedGroup !== 'null') {
+                    const gSel = document.getElementById('filterGroup');
+                    setTimeout(() => {
+                        if (Array.from(gSel.options).some(opt => opt.value === savedGroup)) {
+                            gSel.value = savedGroup;
+                        } else {
+                            const opt = document.createElement('option');
+                            opt.value = savedGroup;
+                            opt.textContent = savedGroup;
+                            gSel.appendChild(opt);
+                            gSel.value = savedGroup;
+                        }
+                        renderStore();
+                    }, 100);
+                } else {
+                    renderStore();
+                }
+                sessionStorage.removeItem('gsm_redirect_brand');
+                sessionStorage.removeItem('gsm_redirect_group');
+            }, 50);
+        };
+
+        window.filterByGroup = function(group) {
+            if (group === 'CHINA LCD') { redirectToStore('CHINA LCD', 'All'); return; }
+            redirectToStore('GSM MART72', group);
+        };
+
+        // ─── RECENTLY VIEWED ───
+        function addToRecent(id) {
+            let recent = loadRecent();
+            recent = recent.filter(i => i !== id);
+            recent.unshift(id);
+            if (recent.length > 10) recent.pop();
+            saveRecent(recent);
+        }
+
+        function renderRecentItems() {
+            const ids = loadRecent();
+            const container = document.getElementById('recentItems');
+            if (!container) return;
+            container.innerHTML = '';
+            if (!ids.length) { container.innerHTML = '<span class="recent-empty">No recently viewed items</span>'; return; }
+            ids.forEach(id => {
+                const p = allProducts.find(pr => pr.id === id);
+                if (p) {
+                    const span = document.createElement('span');
+                    span.className = 'recent-item';
+                    span.innerText = p.name.length > 14 ? p.name.slice(0, 14) + '…' : p.name;
+                    span.onclick = () => openDetails(p.id);
+                    container.appendChild(span);
+                }
+            });
+        }
+
+        // ─── PRODUCTS ───
+        async function loadProducts() {
+            if (loadingStarted) return;
+            loadingStarted = true;
+            if (!navigator.onLine) { showNoInternet(); setTimeout(checkConnectionAndLoad, 3000); return; }
+            showConnecting();
+            try {
+                const q = query(productsCol, orderBy('createdAt', 'desc'));
+                const snap = await getDocs(q);
+                allProducts = [];
+                snap.forEach(d => allProducts.push({ id: d.id, ...d.data() }));
+                if (document.getElementById('view-store').classList.contains('active')) renderStore();
+                updateDashboardStats();
+                renderRecentItems();
+                hideLoading();
+                hideLoadingScreen();
+                setupRealtimeListeners();
+            } catch (e) {
+                console.error('Error loading products:', e);
+                if (e.code === 'permission-denied' || e.message.includes('permission')) {
+                    showNoInternet();
+                    showToast('Permission denied. Check Firebase rules.', 'error');
+                } else {
+                    showNoInternet();
+                    showToast('Failed to load products: ' + e.message, 'error');
+                }
+                hideLoading();
+                setTimeout(() => { if (!loadingComplete) { loadingStarted = false; loadProducts(); } }, 5000);
+            }
+        }
+
+        function setupRealtimeListeners() {
+            if (productsUnsubscribe) productsUnsubscribe();
+            productsUnsubscribe = onSnapshot(query(productsCol, orderBy('createdAt', 'desc')), (snap) => {
+                allProducts = [];
+                snap.forEach(d => allProducts.push({ id: d.id, ...d.data() }));
+                if (document.getElementById('view-store').classList.contains('active')) renderStore();
+                updateDashboardStats();
+                renderRecentItems();
+                if (!loadingComplete) hideLoadingScreen();
+            }, (err) => { console.error('Products listener error:', err); if (err.code !== 'permission-denied') showToast('Realtime update error: ' + err.message, 'warning'); });
+
+            if (ordersUnsubscribe) ordersUnsubscribe();
+            ordersUnsubscribe = onSnapshot(query(ordersCol, orderBy('createdAt', 'desc')), (snap) => {
+                if (orders.length > 0) {
+                    const remoteOrders = [];
+                    snap.forEach(d => remoteOrders.push({ id: d.id, ...d.data() }));
+                    let changed = false;
+                    orders.forEach((localOrder, idx) => {
+                        const remote = remoteOrders.find(r => r.id === localOrder.id);
+                        if (remote && remote.status !== localOrder.status) { orders[idx].status = remote.status; changed = true; }
+                    });
+                    if (changed) { saveOrders(); if (document.getElementById('view-order-history').classList.contains('active')) renderOrderHistory(); }
+                }
+            }, (err) => console.error('Orders listener error:', err));
+
+            // Pages listener
+            if (pagesUnsubscribe) pagesUnsubscribe();
+            pagesUnsubscribe = onSnapshot(query(pagesCol, orderBy('createdAt', 'desc')), (snap) => {
+                allPages = [];
+                snap.forEach(d => allPages.push({ id: d.id, ...d.data() }));
+            }, (err) => console.error('Pages listener error:', err));
+        }
+
+        // ─── STORE FILTERS ───
+        function populateFilters() {
+            const cs = [...new Set(allProducts.map(p => p.company || 'N/A'))];
+            const cSel = document.getElementById('filterCompany');
+            const curC = cSel.value;
+            cSel.innerHTML = '<option value="All">All</option>';
+            cs.forEach(c => cSel.innerHTML += `<option value="${c}">${c}</option>`);
+            if (Array.from(cSel.options).some(opt => opt.value === curC)) cSel.value = curC;
+            else cSel.value = 'All';
+            updateGroupFilter(cSel.value);
+        }
+
+        function updateGroupFilter(selectedCompany) {
+            const gSel = document.getElementById('filterGroup');
+            let groups = [];
+            if (selectedCompany === 'All' || !selectedCompany) {
+                groups = [...new Set(allProducts.map(p => p.group || 'N/A'))];
+            } else {
+                groups = [...new Set(allProducts.filter(p => p.company === selectedCompany).map(p => p.group || 'N/A'))];
+            }
+            const currentGroup = gSel.value;
+            gSel.innerHTML = '<option value="All">All</option>';
+            groups.forEach(g => {
+                let label = g;
+                if (selectedCompany === 'CHINA LCD' && g.startsWith('china')) {
+                    label = g.replace('china', '') + '″';
+                }
+                gSel.innerHTML += `<option value="${g}">${label}</option>`;
+            });
+            if (groups.includes(currentGroup)) gSel.value = currentGroup;
+            else gSel.value = 'All';
+        }
+
+        function updateCompanyFilter(selectedGroup) {
+            const cSel = document.getElementById('filterCompany');
+            let companies = [];
+            if (selectedGroup === 'All' || !selectedGroup) {
+                companies = [...new Set(allProducts.map(p => p.company || 'N/A'))];
+            } else {
+                companies = [...new Set(allProducts.filter(p => p.group === selectedGroup).map(p => p.company || 'N/A'))];
+            }
+            const currentCompany = cSel.value;
+            cSel.innerHTML = '<option value="All">All</option>';
+            companies.forEach(c => cSel.innerHTML += `<option value="${c}">${c}</option>`);
+            if (companies.includes(currentCompany)) cSel.value = currentCompany;
+            else cSel.value = 'All';
+        }
+
+        window.onCompanyChange = function() {
+            const company = document.getElementById('filterCompany').value;
+            updateGroupFilter(company);
+            renderStore();
+        };
+
+        window.onGroupChange = function() {
+            const group = document.getElementById('filterGroup').value;
+            updateCompanyFilter(group);
+            renderStore();
+        };
+
+        window.renderStore = function() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const sg = document.getElementById('filterGroup').value;
+            const sc = document.getElementById('filterCompany').value;
+            const list = document.getElementById('productList');
+            list.innerHTML = '';
+            let filtered = allProducts;
+            if (q) filtered = filtered.filter(p => (p.name || '').toLowerCase().includes(q));
+            if (sc !== 'All') filtered = filtered.filter(p => p.company === sc);
+            if (sg !== 'All') filtered = filtered.filter(p => p.group === sg);
+            if (!filtered.length) {
+                list.innerHTML = '<div class="empty-state"><span class="icon">🔍</span><div class="title">No products found</div><div class="sub">Try adjusting your filters</div></div>';
+                return;
+            }
+            filtered.forEach(p => {
+                const inStock = p.stock > 0 && p.stockQty > 0;
+                const status = inStock ? '' : 'out';
+                list.innerHTML += `
+                    <div class="list-item" onclick="openDetails('${p.id}')">
+                        <div class="item-info">
+                            <div class="item-title">${p.name || 'Unnamed'}</div>
+                            <div class="item-brand">${p.company || 'N/A'} • ${p.group || 'N/A'}</div>
+                            <div class="item-price">Rs ${p.price || 0} ${inStock ? `| Stock: ${p.stockQty}` : '| Out of Stock'}</div>
+                        </div>
+                        <div class="item-status"><div class="status-indicator ${status}"></div></div>
+                    </div>
+                `;
+            });
+        };
+
+        // ─── DETAILS ───
+        window.openDetails = function(id) {
+            currentActiveProductId = id;
+            addToRecent(id);
+            switchView('view-details');
+            const product = allProducts.find(p => p.id === id);
+            if (!product) return showToast('Product not found', 'error');
+            const cartItem = cart.find(i => i.id === id);
+            tempQty = cartItem ? cartItem.qty : (product.stock > 0 && product.stockQty > 0 ? 1 : 0);
+            renderDetails(product, cartItem !== undefined);
+            updateCartBadge();
+        };
+
+        function renderDetails(product, inCart) {
+            const inStock = product.stock > 0 && product.stockQty > 0;
+            const statusText = inStock ? `In Stock (${product.stockQty} units)` : 'Out of Stock';
+            document.getElementById('detailsContent').innerHTML = `
+                <div class="details-image">📱</div>
+                <div class="details-title-row"><div class="details-title">${product.group || 'N/A'}</div><div class="details-price">Rs ${product.price || 0}</div></div>
+                <div class="stock-status"><div class="stock-dot" style="border-color:${inStock ? 'var(--green)' : 'var(--red)'};"></div><span>${statusText}</span></div>
+                <div class="full-name">${product.name || 'Unnamed'}</div>
+                <div class="brand-name">Company: ${product.company || 'N/A'}</div>
+                <div class="qty-selector">
+                    <button class="qty-btn" onclick="changeTempQty(-1)">−</button>
+                    <span class="qty-display" id="display-temp-qty">${tempQty}</span>
+                    <button class="qty-btn" onclick="changeTempQty(1)">+</button>
+                </div>
+            `;
+            const btn = document.getElementById('cartActionBtn');
+            btn.innerText = inCart ? 'REMOVE FROM CART' : 'ADD TO CART';
+            btn.className = 'full-btn ' + (inCart ? 'danger' : '');
+        }
+
+        window.changeTempQty = function(change) {
+            const p = allProducts.find(pr => pr.id === currentActiveProductId);
+            if (!p || p.stock === 0 || p.stockQty <= 0) return;
+            const max = p.stockQty || 0;
+            tempQty = Math.max(1, Math.min(tempQty + change, max));
+            document.getElementById('display-temp-qty').innerText = tempQty;
+        };
+
+        window.toggleCartItem = function() {
+            const product = allProducts.find(p => p.id === currentActiveProductId);
+            if (!product) return showToast('Product not found', 'error');
+            if (product.stock === 0 || product.stockQty <= 0) return showToast('Out of stock!', 'error');
+            if (tempQty > (product.stockQty || 0)) return showToast(`Only ${product.stockQty || 0} units available.`, 'error');
+            const idx = cart.findIndex(i => i.id === currentActiveProductId);
+            if (idx > -1) { cart.splice(idx, 1); showToast('Removed from cart.', 'error'); }
+            else { cart.push({ ...product, qty: tempQty }); showToast('Added to cart!', 'success'); }
+            saveCart();
+            openDetails(currentActiveProductId);
+            updateCartBadge();
+        };
+
+        // ─── CART ───
+        window.renderCart = function() {
+            const content = document.getElementById('cartContent');
+            let total = 0;
+            content.innerHTML = '';
+            if (!cart.length) {
+                content.innerHTML = '<div class="empty-state"><span class="icon">🛒</span><div class="title">Your cart is empty</div><div class="sub">Browse our store and add items you need</div></div>';
+            } else {
+                cart.forEach((item, idx) => {
+                    total += item.price * item.qty;
+                    content.innerHTML += `
+                        <div class="item-card">
+                            <div class="item-name">${item.name}</div>
+                            <div class="item-meta">Rs ${item.price} each</div>
+                            <div class="flex-between">
+                                <div class="cart-qty-control">
+                                    <button class="qty-btn-sm" onclick="changeCartQty(${idx}, -1)">−</button>
+                                    <span class="qty-num">${item.qty}</span>
+                                    <button class="qty-btn-sm" onclick="changeCartQty(${idx}, 1)">+</button>
+                                </div>
+                                <span class="item-total">Rs ${item.price * item.qty}</span>
+                            </div>
+                            <div style="margin-top:6px;"><button class="cart-remove" onclick="removeCartItem(${idx})">Remove</button></div>
+                        </div>
+                    `;
+                });
+            }
+            document.getElementById('cartTotal').innerText = `Rs ${total}`;
+            updateCartBadge();
+        };
+
+        window.changeCartQty = function(idx, change) {
+            if (idx < 0 || idx >= cart.length) return;
+            const newQty = cart[idx].qty + change;
+            if (newQty < 1) { cart.splice(idx, 1); showToast('Item removed from cart.', 'error'); }
+            else { cart[idx].qty = newQty; }
+            saveCart(); renderCart(); updateCartBadge();
+        };
+
+        window.removeCartItem = function(idx) {
+            cart.splice(idx, 1);
+            showToast('Item removed.', 'error');
+            saveCart(); renderCart(); updateCartBadge();
+        };
+
+        // ─── CHECKOUT ───
+        window.proceedToCheckout = function() {
+            if (!cart.length) return showToast('Cart is empty!', 'error');
+            for (const item of cart) {
+                const p = allProducts.find(pr => pr.id === item.id);
+                if (!p || p.stockQty < item.qty) return showToast(`Not enough stock for ${p ? p.name : 'item'}.`, 'error');
+            }
+            const total = Math.round(cart.reduce((s, i) => s + (i.price * i.qty), 0));
+            document.getElementById('checkoutTotal').innerText = `Rs ${total}`;
+            switchView('view-checkout');
+        };
+
+        window.submitOrder = async function(e) {
+            e.preventDefault();
+            if (!cart.length) return showToast('Cart is empty!', 'error');
+            for (const item of cart) {
+                const p = allProducts.find(pr => pr.id === item.id);
+                if (!p || p.stockQty < item.qty) return showToast(`Not enough stock for ${p ? p.name : 'item'}.`, 'error');
+            }
+            const total = Math.round(cart.reduce((s, i) => s + (i.price * i.qty), 0));
+            const orderData = {
+                id: 'ORD-' + Date.now().toString(36).toUpperCase(),
+                customer: {
+                    name: document.getElementById('c-name').value.trim() || 'Guest',
+                    phone: document.getElementById('c-phone').value.trim() || 'N/A',
+                    address: document.getElementById('c-address').value.trim() || 'N/A'
+                },
+                items: JSON.parse(JSON.stringify(cart)),
+                total: total,
+                status: 'pending',
+                date: new Date().toLocaleString(),
+                timestamp: Date.now(),
+                createdAt: serverTimestamp()
+            };
+            showLoading('Placing order...');
+            try {
+                await addDoc(ordersCol, orderData);
+                orders.push(orderData);
+                saveOrders();
+                cart = [];
+                saveCart();
+                document.getElementById('checkoutForm').reset();
+                hideLoading();
+                showToast('✅ Order Placed Successfully!', 'success');
+                openOrderHistory();
+            } catch (err) {
+                hideLoading();
+                console.error('Order error:', err);
+                if (err.code === 'permission-denied') {
+                    showToast('Permission denied. Check Firebase rules.', 'error');
+                } else {
+                    showToast('Error placing order: ' + err.message, 'error');
+                }
+            }
+        };
+
+        // ─── ORDER HISTORY ───
+        window.renderOrderHistory = function() {
+            loadOrders();
+            const list = document.getElementById('userOrderHistory');
+            list.innerHTML = '';
+            if (!orders.length) {
+                list.innerHTML = '<div class="empty-state"><span class="icon">📋</span><div class="title">No past orders</div><div class="sub">Your orders will appear here</div></div>';
+                return;
+            }
+            const sorted = [...orders].reverse();
+            sorted.forEach(o => {
+                const isComplete = o.status === 'complete';
+                const statusClass = isComplete ? 'status-complete' : 'status-pending';
+                const statusText = isComplete ? 'Completed' : 'Pending';
+                list.innerHTML += `
+                    <div class="item-card" style="border-left:4px solid ${isComplete ? 'var(--complete)' : 'var(--pending)'};">
+                        <div class="flex-between">
+                            <div style="font-weight:600;font-size:0.8rem;">Order: ${o.id}</div>
+                            <span class="status-badge ${statusClass}">${statusText}</span>
+                        </div>
+                        <div style="font-size:0.7rem;color:#64748b;margin-bottom:4px;">${o.date}</div>
+                        <div style="font-size:0.75rem;color:#475569;margin-bottom:6px;">${o.items?.map(i => `${i.qty}× ${i.name}`).join(', ') || 'No items'}</div>
+                        <div style="font-size:0.7rem;color:#64748b;margin-bottom:6px;">📦 ${o.customer?.name || 'Guest'} · ${o.customer?.phone || 'N/A'}</div>
+                        <div class="flex-between">
+                            <span style="font-weight:700;color:var(--primary);font-size:0.85rem;">Rs ${o.total}</span>
+                            <button onclick="viewInvoiceFromHistory('${o.id}')" style="background:#3b82f6;color:#fff;border:none;padding:3px 12px;border-radius:6px;cursor:pointer;font-size:0.7rem;font-weight:600;">Invoice</button>
+                        </div>
+                    </div>
+                `;
+            });
+        };
+
+        window.viewInvoiceFromHistory = function(orderId) { invoiceFromHistory = true; viewInvoice(orderId); };
+        window.goBackFromInvoice = function() { if (invoiceFromHistory) { invoiceFromHistory = false; openOrderHistory(); } else { openDashboard(); } };
+
+        window.viewInvoice = function(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return showToast('Order not found!', 'error');
+            switchView('view-invoice');
+            const rows = order.items?.map(i => `<tr><td>${i.name}</td><td>${i.qty}</td><td>Rs ${i.price}</td><td style="text-align:right;">Rs ${i.price * i.qty}</td></tr>`).join('') || '';
+            const isComplete = order.status === 'complete';
+            const statusClass = isComplete ? 'status-complete' : 'status-pending';
+            const statusText = isComplete ? 'Completed' : 'Pending';
+            document.getElementById('invoiceBoxToExport').innerHTML = `
+                <div class="invoice-header"><h2 style="color:var(--primary);">GSM MART 72</h2><p style="color:#94a3b8;font-size:0.7rem;">OFFICIAL INVOICE</p><p><span class="status-badge ${statusClass}">${statusText}</span></p></div>
+                <div class="invoice-details"><strong>Order ID:</strong> ${order.id}<br><strong>Date:</strong> ${order.date}<br><br><strong>Billed To:</strong><br>${order.customer?.name || 'Guest'}<br>Ph: ${order.customer?.phone || 'N/A'}<br>Address: ${order.customer?.address || 'N/A'}</div>
+                <table class="invoice-table"><thead><tr><th>Item</th><th>Qty</th><th>Price</th><th style="text-align:right;">Total</th></tr></thead><tbody>${rows}</tbody></table>
+                <div class="invoice-total">Grand Total: Rs ${order.total || 0}</div>
+            `;
+        };
+
+        // ─── INIT ───
+        loadCart();
+        loadOrders();
+        updateDashboardStats();
+        updateCartBadge();
+        renderRecentItems();
+        startLoader();
+
+        window.addEventListener('popstate', function(e) {
+            goBack();
+        });
+
+        if (window.history && window.history.pushState) {
+            window.history.pushState({ view: 'view-dashboard' }, '', window.location.href);
+        }
+
+        setTimeout(() => {
+            if (navigator.onLine) { loadProducts(); }
+            else { showNoInternet(); const interval = setInterval(() => { if (navigator.onLine) { clearInterval(interval); if (!loadingComplete) { startLoader(); loadProducts(); } } }, 3000); }
+        }, 800);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const activeView = document.querySelector('.view.active');
+                if (activeView && activeView.id === 'view-dashboard') {
+                    showExitDialog(() => {
+                        if (window.close) window.close();
+                        else window.location.href = 'about:blank';
+                    });
+                } else {
+                    goBack();
+                }
+            }
+        });
+
+        console.log('✅ GSM MART 72 User Panel – Beautiful Design with Dynamic Pages');
+        console.log('📱 All features: categories, cart, orders, pages (About/Privacy/Contact/Gmail)');
+    </script>
+</body>
+</html>
